@@ -1,0 +1,304 @@
+openapi: 3.0.3
+info:
+  title: Expense Tracker Backend API
+  version: "1.0.0"
+  description: REST API for managing expenses and generating reports.
+
+servers:
+  - url: http://raspberrypi:8080
+
+paths:
+  /:
+    get:
+      summary: Service health check
+      operationId: isRunning
+      responses:
+        "200":
+          description: Service is running
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/ErrorResponseDefault"
+
+  /expense:
+    post:
+      summary: Add a new expense
+      operationId: addExpense
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpenseRequestDto"
+      responses:
+        "200":
+          description: Expense created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpenseDto"
+        default:
+          $ref: "#/components/responses/ErrorResponseDefault"
+    get:
+      summary: List expenses (paginated)
+      operationId: getExpenses
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            format: int32
+            minimum: 0
+          required: false
+          description: Page number (0-based). Defaults applied by server.
+        - in: query
+          name: size
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+          required: false
+          description: Page size. Defaults applied by server.
+      responses:
+        "200":
+          description: Paginated expenses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpenseResponseDto"
+        default:
+          $ref: "#/components/responses/ErrorResponseDefault"
+
+  /expense/{id}:
+    delete:
+      summary: Delete an expense by ID
+      operationId: deleteExpense
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Deletion confirmation
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/ErrorResponseDefault"
+    put:
+      summary: Update an expense by ID
+      operationId: updateExpense
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExpenseRequestDto"
+      responses:
+        "200":
+          description: Updated expense
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExpenseDto"
+        default:
+          $ref: "#/components/responses/ErrorResponseDefault"
+
+  /expense/category:
+    get:
+      summary: Get all categories
+      operationId: getCategories
+      responses:
+        "200":
+          description: List of categories
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CategoryResponseDto"
+        default:
+          $ref: "#/components/responses/ErrorResponseDefault"
+
+  /expense/writeToCSV:
+    get:
+      summary: Write all expenses to a CSV file
+      operationId: writeExpensesToCSV
+      responses:
+        "200":
+          description: File path to the generated CSV
+          content:
+            text/plain:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/ErrorResponseDefault"
+
+  /api/reports:
+    get:
+      summary: Get category-wise and contributor-wise reports for recent months
+      operationId: getReports
+      responses:
+        "200":
+          description: Report data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportDTO"
+        default:
+          $ref: "#/components/responses/ErrorResponseDefault"
+
+components:
+  responses:
+    ErrorResponseDefault:
+      description: Error response
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    ExpenseRequestDto:
+      type: object
+      properties:
+        paidFor:
+            type: string
+        amount:
+            type: number
+            format: double
+        paidBy:
+            type: string
+        category:
+            type: string
+        transactionDate:
+            type: string
+            format: date-time
+      required: [paidFor, amount, paidBy, category, transactionDate]
+
+    ExpenseDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        paidFor:
+          type: string
+        amount:
+          type: number
+          format: double
+        paidBy:
+          type: string
+        category:
+          type: string
+        transactionDate:
+          type: string
+      required: [id, paidFor, amount, paidBy, category, transactionDate]
+
+    ExpenseResponseDto:
+      type: object
+      properties:
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+        expenseList:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExpenseDto"
+      required: [pagination, expenseList]
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+      required: [page, size, totalElements, totalPages]
+
+    CategoryResponseDto:
+      type: object
+      properties:
+        categories:
+          type: array
+          items:
+            type: string
+      required: [categories]
+
+    ReportDTO:
+      type: object
+      properties:
+        categoryWiseReport:
+          type: array
+          items:
+            $ref: "#/components/schemas/CategoryWiseReportDTO"
+        contributorWiseReport:
+          type: array
+          items:
+            $ref: "#/components/schemas/ContributorWiseReportDTO"
+      required: [categoryWiseReport, contributorWiseReport]
+
+    CategoryWiseReportDTO:
+      type: object
+      properties:
+        monthYear:
+          type: string
+          description: "Format: yyyy/M (e.g., 2025/1)"
+        totalExpense:
+          type: number
+          format: double
+        categoryWiseExpense:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+      required: [monthYear, totalExpense, categoryWiseExpense]
+
+    ContributorWiseReportDTO:
+      type: object
+      properties:
+        monthYear:
+          type: string
+          description: "Format: yyyy/M (e.g., 2025/1)"
+        totalExpense:
+          type: number
+          format: double
+        contributorWiseExpense:
+          type: object
+          additionalProperties:
+            type: number
+            format: double
+      required: [monthYear, totalExpense, contributorWiseExpense]
+
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          description: HTTP status label (e.g., NOT_FOUND)
+        message:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        details:
+          type: array
+          items:
+            type: string
